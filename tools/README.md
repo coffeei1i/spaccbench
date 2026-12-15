@@ -93,13 +93,9 @@ conversion explicitly. The original gene-set file is unchanged.
 - For D1–D3 alone, use `--skip-pw-act` in a fresh directory and request
   `--dims d1 d2 d3` during evaluation, or call `load_scenario(name, with_pathways=False)`.
 
-The archived adult and non-adult analyses used different activity inputs.
-The adult analyses used GSVA. The non-adult workflow normalised each row of
-X to one million, applied log1p and summed the matched genes with equal
-weights using WSUM. Supply these matrices through `--pw-activity` when
-reproducing historical scores. Fresh GSVA and WSUM can produce different
-pathway rankings and D4 values. The builder does not regenerate WSUM matrices.
-The activity matrices and original method outputs are external inputs.
+For archived results, supply the original activity matrix via `--pw-activity`.
+See [D4 inputs by section](../docs/data_access.md#d4-inputs-by-section) for
+the preparation details. These matrices and method outputs are external inputs.
 
 ## Example commands
 

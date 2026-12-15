@@ -3,27 +3,19 @@
 [![CI](https://github.com/coffeei1i/spaccbench/actions/workflows/ci.yml/badge.svg)](https://github.com/coffeei1i/spaccbench/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-SpaCCBench evaluates spatial cell-cell communication inference methods along
-four complementary dimensions: candidate-panel coverage (D1), local expression
-concordance (D2), spatial autocorrelation (D3), and receptor-pathway concordance (D4).
-It provides a common adapter interface, species-stratified ligand-receptor
-resources, shared score-matrix harmonization, and documented tools for applying
-the benchmark to prepared datasets and method outputs.
+SpaCCBench compares spatial cell–cell communication methods within each tissue
+section. It evaluates predictions at individual cells, bins or spots using four
+metrics and combines their within-section ranks.
 
-## Reproducing the benchmark with version 0.2.0
+## Getting started with v0.2.0
 
-Use the section-specific panel and reference builder in [tools](tools/README.md).
-Rebuild old bundles before comparing scores. This revision separates panel
-selection from D2 smoothing, restores type filtering, uses a symmetric binary
-graph for D3 and averages tied ranks. The THA and CTX summaries use corrected
-location alignment, including for SPIDER and CellAgentChat. Relative ranks can
-change even when a method's own raw scores do not.
+- [Inspect the THA and CTX results](examples/results/README.md) or [verify the reported ranks](#checking-the-reported-ranks).
+- [Prepare a section](tools/README.md) and [evaluate your own method](docs/extending.md).
+- [Find the source datasets and required inputs](docs/data_access.md) for the 24 benchmark entries.
 
-The package evaluates prepared location-level predictions and pathway
-activities. It includes two summary tables and four section configurations.
-Recalculating all 24 entries also requires the original section matrices,
-annotations, pathway activities and external method outputs. See the
-[data access guide](docs/data_access.md) for the public data sources.
+The package includes four section configurations and two summary tables.
+Rebuild older bundles with the current section-specific settings. Align scores
+to the original location identifiers before comparing methods.
 
 ## Benchmark overview
 
@@ -34,12 +26,12 @@ annotations, pathway activities and external method outputs. See the
 ## Installation
 
 ~~~bash
-pip install git+https://github.com/coffeei1i/spaccbench.git
+python -m pip install "spaccbench[data] @ git+https://github.com/coffeei1i/spaccbench.git@v0.2.0"
 ~~~
 
-SpaCCBench requires Python 3.9 or newer. From a downloaded source tree,
-install the local copy with `python -m pip install -e ".[data]"`. Use the
-pathway extra for fresh GSVA runs.
+Use Python 3.9 or later. For a local checkout, run
+`python -m pip install -e ".[data]"` from the repository root.
+Install `.[data,pathway]` to compute new GSVA activities.
 
 ## Four-dimensional framework
 
@@ -54,41 +46,27 @@ Within each section, tied values receive their average rank. The composite
 score is the geometric mean of the four rank scores. D3 uses a symmetric
 binary graph formed by the union of six-nearest-neighbour links.
 
-## Reported manuscript summaries
+## Checking the reported ranks
 
 ![Four-dimensional evaluation of ten spatial CCC methods on THA and CTX MERFISH](docs/figures/figure2.png)
 
 *Figure 2. Four-dimensional evaluation of ten spatial CCC methods on THA and CTX MERFISH.*
 
-The compact method-level tables underlying the THA and CTX benchmark atlas are
-provided as [`THA_method_scores.csv`](examples/results/THA_method_scores.csv)
-and [`CTX_method_scores.csv`](examples/results/CTX_method_scores.csv). These
-are static publication-facing summaries, not files generated during package
-installation or testing. See the [results column guide](examples/results/README.md)
-for metric definitions. Large per-cell ligand-receptor score matrices remain
-outside Git.
-
-To check the two published summaries from their D1–D4 columns, install the
-development dependencies and run the following commands at the repository root.
+[THA](examples/results/THA_method_scores.csv) and [CTX](examples/results/CTX_method_scores.csv)
+contain the method-level scores for Figure 2. Run the following commands from
+the repository root to recompute the ranks and composites from D1–D4.
 
 ~~~bash
 python -m pip install -e ".[dev]"
 python -m pytest tests/test_manuscript_examples.py
 ~~~
 
-These checks recompute rank scores and composites from the summary metrics.
-To calculate the metrics from location-level scores, follow the data preparation
-steps below. Rebuild older scenario bundles to use the revised D2 reference.
-
 ## Evaluating another method
 
-The code below is an integration template, not a no-data example. It requires a
-prepared scenario bundle and a method score matrix whose cell barcodes match
-that scenario. The installed package includes the benchmark code and small
-LR/pathway resources, but not the THA/CTX scenario bundles or method outputs.
-Prepare the external files as described in
-[`tools/README.md`](tools/README.md), set `SPACCBENCH_DATA_DIR`, and return
-the final cells-by-LR matrix from an adapter.
+[Prepare a section](tools/README.md) and set `SPACCBENCH_DATA_DIR` to its
+directory. The example reads `my_outputs/tha.csv` with cell identifiers in
+the first column and one column per ligand–receptor pair. Supply your own
+predictions and the corresponding pathway activity matrix.
 
 ~~~python
 import pandas as pd
@@ -108,24 +86,14 @@ class MyMethodAdapter(BaseAdapter):
 result = evaluate(
     method=MyMethodAdapter("my_outputs/tha.csv"),
     scenario="tha",
+    n_perm=200,
+    seed=42,
 )
 ~~~
 
-See docs/extending.md for the adapter contract and
-docs/output_harmonization.md for the common score-matrix format.
-
-## Recomputing the shared D1-D4 evaluation
-
-The shared evaluation starts from final cell-by-LR outputs produced by the ten
-external methods. SpaCCBench applies the same D1-D4 implementation to those
-prepared matrices.
-
-- [`docs/method_runs.md`](docs/method_runs.md) records method versions and
-  expected handoff files.
-- [`manuscript_scripts/run_benchmark.py`](manuscript_scripts/run_benchmark.py)
-  recomputes metrics from prepared inputs.
-- [`examples/README.md`](examples/README.md) gives the expected directory layout.
-- [`docs/data_access.md`](docs/data_access.md) identifies the source datasets.
+See the [adapter tutorial](docs/extending.md) and [score matrix format](docs/output_harmonization.md).
+To compare all ten methods on THA and CTX, follow the [batch instructions](manuscript_scripts/README.md)
+using the [method versions and input files](docs/method_runs.md).
 
 ## Citation
 

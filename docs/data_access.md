@@ -1,6 +1,6 @@
 # Data access
 
-All spatial transcriptomics datasets analyzed in the manuscript were obtained
+All spatial transcriptomics datasets analysed in the manuscript were obtained
 from public repositories. Raw datasets are not duplicated in this Git
 repository.
 
@@ -29,6 +29,14 @@ For each section key, `tools/build_scenario.py` produces the following files.
 Store them outside the repository and set `SPACCBENCH_DATA_DIR` to that
 directory. The loader uses the packaged `kegg_mouse.gmt` unless an external
 file with the same name is supplied.
+
+## D4 inputs by section
+
+THA and CTX used GSVA. For the other entries, the archived workflow used
+equal-weight gene sums (WSUM) after normalising each location to one million
+counts and applying `log1p`. To reproduce D4, pass the matching activity matrix
+to [the preparation tool](../tools/README.md#pathway-activity-for-d4) with
+`--pw-activity`. Recomputing these matrices with GSVA can change the scores.
 
 ## Repository contents
 

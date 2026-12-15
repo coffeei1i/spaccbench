@@ -25,13 +25,13 @@ def load_lr_db(species: str) -> pd.DataFrame:
     pd.DataFrame
         Columns: ``ligand``, ``receptor``, ``n_sources``, ``sources``.
 
-        - ``ligand`` / ``receptor``: lowercase gene symbols.
+        - ``ligand`` / ``receptor``: gene symbols as stored in the species table.
         - ``n_sources``: number of source databases containing the pair.
         - ``sources``: semicolon-joined source DB names.
 
     Notes
     -----
-    The pool is the union of native LR resources from the 10 evaluated
+    The mouse pool combines eligible native LR resources from the evaluated
     methods. Pairs present in multiple databases get a higher ``n_sources``
     weight in the candidate selection (see ``tools/build_scenario.py``), which
     may over-represent well-studied interactions.

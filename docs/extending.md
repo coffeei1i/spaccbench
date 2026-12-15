@@ -1,11 +1,9 @@
 # Extending SpaCCBench with your own method
 
-This guide shows how to evaluate a new spatial CCC method with the SpaCCBench
-framework. The adapter interface uses a single artefact: a cells x LR score
-matrix wrapped in a minimal adapter class.
-
-Set `SPACCBENCH_DATA_DIR` to the directory containing prepared scenario files
-before loading a registered scenario.
+Install the data dependencies with `python -m pip install -e ".[data]"` from
+the repository root. [Prepare the THA section](../tools/README.md), including
+its pathway activity matrix, and set `SPACCBENCH_DATA_DIR` to that directory.
+Run the Python blocks in order.
 
 ## 1. Generate your method scores
 
@@ -15,19 +13,15 @@ For a scenario such as `tha`, run your method on the scenario AnnData:
 from spaccbench.scenarios import load_scenario
 
 scenario = load_scenario("tha")
-adata = scenario.adata          # 9773 cells x 550 genes, with obsm['spatial']
+adata = scenario.adata          # THA has 9,773 cells, 500 genes and 50 blank probes
 candidate_lr = scenario.top25_lr  # expression-informed candidate LR strings
 
-# Run your method workflow on adata and candidate_lr,
-# producing a cells x LR pair score matrix.
+# Use adata and candidate_lr to generate your method's scores.
 ```
 
-The expected output is a `pandas.DataFrame`:
-
-- **Index**: cell barcodes matching `scenario.adata.obs_names`.
-- **Columns**: `"ligand-receptor"` strings, lowercased with `-` separator, such as `"agt-agtr1a"`.
-- **Values**: per-cell scores coercible to floats; unavailable or non-numeric
-  entries are converted to `0.0` during evaluation.
+Save your predictions to `./my_outputs/tha.csv`. Put cell identifiers matching
+`scenario.adata.obs_names` in the first column, then one numeric column per pair
+such as `agt-agtr1a`. Each row must correspond to the original cell identifier.
 
 ## 2. Write your adapter
 
@@ -45,30 +39,27 @@ class MyMethodAdapter(BaseAdapter):
         return pd.read_csv(f"{self.scores_dir}/{scenario}.csv", index_col=0)
 
 adapter = MyMethodAdapter(scores_dir="./my_outputs")
-result = evaluate(method=adapter, scenario="tha")
+result = evaluate(method=adapter, scenario=scenario, n_perm=200, seed=42)
 print(result["d1"]["fraction"])
 print(result["d2"]["pearson_r"])
 ```
 
-This computes D1-D4 with the same implementation used for the manuscript
-methods. A rank-based composite is defined only after results from methods on
-the same prepared scenario are combined as a cohort.
+The example uses 200 D4 permutations with the archived random seed of 42.
+The default seed is 0. Set `n_perm=0` to skip the permutation test when you
+only need the four scores.
 
-## 3. Cohort-level comparison
+## 3. Comparing methods within a section
 
-The LIANA and COMMOT names below use built-in score-file adapters; their
-prepared `liana_<scenario>_scores` and `commot_<scenario>_scores` files must
-also exist under `SPACCBENCH_DATA_DIR`. They are comparison methods, not
-bundled baselines.
-
-To compare the three prepared methods:
+For this comparison, place `liana_tha_scores.parquet` and
+`commot_tha_scores.parquet` in `SPACCBENCH_DATA_DIR`. The built-in adapters
+also accept CSV files with the same base names.
 
 ```python
 from spaccbench import compose_cohort, evaluate
 
 methods = ["LIANA", "COMMOT"]
-results = [evaluate(m, "tha") for m in methods]
-results.append(evaluate(adapter, "tha"))
+results = [evaluate(m, scenario, n_perm=200, seed=42) for m in methods]
+results.append(result)
 
 table = compose_cohort(results)
 print(table[["d1_fraction", "d2_pearson_r", "d3_morans_i", "d4_mean_auc",
@@ -90,27 +81,34 @@ same rules before writing parquet.
 
 ### Cell alignment
 
-`evaluate()` reindexes your score matrix to `scn.adata.obs_names`. The benchmark
-alignment keeps cell ordering consistent across methods. Missing cells,
-non-numeric values, and unavailable entries are represented as `0.0`.
+`evaluate()` reorders rows to match `scenario.adata.obs_names`. Missing cells
+and unavailable values receive zeros. The evaluator rejects score matrices
+with no matching cell identifiers.
 
-### Reusing the four-dimensional machinery
+### Computing individual metrics
 
-If you want one dimension, the per-dimension functions are public:
+Use the same aligned inputs when calling individual metric functions.
 
 ```python
+from spaccbench import harmonize_score_matrix
 from spaccbench.core import d1_detection, d2_fidelity, d3_spatial, d4_pathway
 
-d1_result = d1_detection(scores, top25_lr=scn.top25_lr)
-d2_result = d2_fidelity(scores, reference=scn.gt_signal, top25_lr=scn.top25_lr)
-d3_result = d3_spatial(scores, coords=scn.coords, top25_lr=scn.top25_lr, k=6)
-d4_result = d4_pathway(scores, pw_act=scn.pw_act, top25_lr=scn.top25_lr,
-                        kegg=scn.kegg, n_perm=200)
+scores = harmonize_score_matrix(
+    adapter.load_scores(scenario.name), cell_index=scenario.adata.obs_names
+)
+pairs = scenario.top25_lr
+d1_result = d1_detection(scores, top25_lr=pairs)
+d2_result = d2_fidelity(scores, reference=scenario.gt_signal, top25_lr=pairs)
+d3_result = d3_spatial(scores, coords=scenario.coords, top25_lr=pairs, k=6)
+d4_result = d4_pathway(
+    scores, pw_act=scenario.pw_act, top25_lr=pairs,
+    kegg=scenario.kegg, n_perm=200, seed=42,
+)
 ```
 
 ### Custom scenarios
 
-The `Scenario` dataclass requires `adata`, `top25_lr`, `gt_signal`, `pw_act` and
-`kegg`. For new data, use `tools/build_scenario.py` to derive `top25_lr`,
-`gt_signal` and `pw_act` from an AnnData object, an LR database and a KEGG GMT,
-then construct a `Scenario` and pass it directly to `evaluate`.
+For an unregistered section, construct a [`Scenario`](../spaccbench/scenarios.py)
+with `name`, `title`, `species`, `platform`, `adata`, `top25_lr`, `top25_table`,
+`gt_signal`, `pw_act` and `kegg`. Provide the coordinates in
+`adata.obsm["spatial"]` and pass the object directly to `evaluate`.
