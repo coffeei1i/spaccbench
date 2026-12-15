@@ -65,15 +65,16 @@ def evaluate(
         adapter = get_adapter(method)
         method_name = adapter.name
 
-    # Resolve scenario
-    if isinstance(scenario, Scenario):
-        scn = scenario
-    else:
-        scn = load_scenario(scenario)
-
     dims = {d.lower() for d in dimensions}
     if not dims.issubset({"d1", "d2", "d3", "d4"}):
         raise ValueError(f"dimensions must be subset of {{d1, d2, d3, d4}}, got {dimensions}")
+
+    if isinstance(scenario, Scenario):
+        scn = scenario
+    else:
+        scn = load_scenario(scenario, with_pathways="d4" in dims)
+    if "d4" in dims and (scn.pw_act.empty or scn.kegg.empty):
+        raise ValueError("D4 needs pathway activity and a pathway gene-set table.")
 
     # Adapter -> per-cell LR matrix
     raw_scores = adapter.load_scores(scn.name)
@@ -123,7 +124,7 @@ def evaluate(
     # Composite (only meaningful when single method ranked against itself
     # produces NaN — composite_geo expects pre-ranked scores from a method
     # cohort. For single-method evaluate() we report None and let
-    # tools/compose_results.py compute the cohort-level composite.)
+    # compose_cohort() compute the cohort-level composite.)
     result["composite_geo"] = None
 
     return result

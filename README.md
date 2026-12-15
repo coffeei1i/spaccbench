@@ -4,11 +4,26 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 SpaCCBench evaluates spatial cell-cell communication inference methods along
-four complementary dimensions: candidate-pair recovery (D1), expression
-fidelity (D2), spatial coherence (D3), and receptor-pathway concordance (D4).
+four complementary dimensions: candidate-panel coverage (D1), local expression
+concordance (D2), spatial autocorrelation (D3), and receptor-pathway concordance (D4).
 It provides a common adapter interface, species-stratified ligand-receptor
 resources, shared score-matrix harmonization, and documented tools for applying
 the benchmark to prepared datasets and method outputs.
+
+## Reproducing the benchmark with version 0.2.0
+
+Use the section-specific panel and reference builder in [tools](tools/README.md).
+Rebuild old bundles before comparing scores. This revision separates panel
+selection from D2 smoothing, restores type filtering, uses a symmetric binary
+graph for D3 and averages tied ranks. The THA and CTX summaries use corrected
+location alignment, including for SPIDER and CellAgentChat. Relative ranks can
+change even when a method's own raw scores do not.
+
+The package evaluates prepared location-level predictions and pathway
+activities. It includes two summary tables and four section configurations.
+Recalculating all 24 entries also requires the original section matrices,
+annotations, pathway activities and external method outputs. See the
+[data access guide](docs/data_access.md) for the public data sources.
 
 ## Benchmark overview
 
@@ -22,19 +37,22 @@ the benchmark to prepared datasets and method outputs.
 pip install git+https://github.com/coffeei1i/spaccbench.git
 ~~~
 
-SpaCCBench requires Python 3.9 or newer.
+SpaCCBench requires Python 3.9 or newer. From a downloaded source tree,
+install the local copy with `python -m pip install -e ".[data]"`. Use the
+pathway extra for fresh GSVA runs.
 
 ## Four-dimensional framework
 
 | Dimension | Primary metric | Evaluation question |
 |---|---|---|
-| D1 | Candidate-pair recovery | Does a method emit non-trivial scores for the expression-informed candidates? |
-| D2 | Pearson correlation | Do per-cell method scores agree with the expression-derived reference signal? |
+| D1 | Candidate-panel coverage | What fraction of candidate pairs receive a positive score at one or more locations? |
+| D2 | Pearson correlation | Do location-level scores agree with the Gaussian-smoothed local expression reference? |
 | D3 | Moran's I | Are inferred communication scores spatially coherent? |
 | D4 | Mean AUC | Do detected interactions track receptor-associated pathway activity? |
 
-A cohort-level geometric composite summarizes rank-normalized D1-D4 scores
-while penalizing uneven performance across dimensions.
+Within each section, tied values receive their average rank. The composite
+score is the geometric mean of the four rank scores. D3 uses a symmetric
+binary graph formed by the union of six-nearest-neighbour links.
 
 ## Reported manuscript summaries
 
@@ -49,6 +67,18 @@ are static publication-facing summaries, not files generated during package
 installation or testing. See the [results column guide](examples/results/README.md)
 for metric definitions. Large per-cell ligand-receptor score matrices remain
 outside Git.
+
+To check the two published summaries from their D1–D4 columns, install the
+development dependencies and run the following commands at the repository root.
+
+~~~bash
+python -m pip install -e ".[dev]"
+python -m pytest tests/test_manuscript_examples.py
+~~~
+
+These checks recompute rank scores and composites from the summary metrics.
+To calculate the metrics from location-level scores, follow the data preparation
+steps below. Rebuild older scenario bundles to use the revised D2 reference.
 
 ## Evaluating another method
 

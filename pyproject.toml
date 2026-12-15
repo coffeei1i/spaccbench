@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spaccbench"
-version = "0.1.0"
+version = "0.2.0"
 description = "Scenario-aware four-dimensional benchmark for spatial cell-cell communication"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -47,6 +47,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "pyarrow>=10",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.1",

@@ -18,6 +18,8 @@ in `docs/method_runs.md`.
 | `test_resources.py` | Packaged human/mouse LR resources and external data-directory overrides |
 | `test_metadata.py` | Public title, author list, and corresponding-author metadata |
 | `test_tools.py` | Public script help commands, documented CLI options, and optional data dependencies |
+| `test_manuscript_examples.py` | Figure 2 scores, separate smoothers and symmetric graph |
+| `test_scenario_builder.py` | Expression sources, section coordinates, endpoint filters, pathway alignment and partial bundles |
 | `test_repository_hygiene.py` | Absence of machine-specific internal paths in public text files |
 
 Run the complete suite with:

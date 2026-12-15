@@ -31,7 +31,7 @@ def rank_score(values: pd.Series, direction: str = "high") -> pd.Series:
     Parameters
     ----------
     values : pd.Series
-        Raw metric values (NaN allowed; NaN gets the worst rank).
+        Raw metric values (ties receive the mean rank, missing values rank last).
     direction : {"high", "low"}
         Whether higher or lower values are better.
 
@@ -46,7 +46,7 @@ def rank_score(values: pd.Series, direction: str = "high") -> pd.Series:
     n = len(values)
     if n == 0:
         return values.copy()
-    ranks = values.rank(method="min", ascending=ascending, na_option="bottom")
+    ranks = values.rank(method="average", ascending=ascending).fillna(n)
     return (n - ranks + 1) / n
 
 

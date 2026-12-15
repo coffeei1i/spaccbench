@@ -1,12 +1,12 @@
 """D1: candidate-pair recovery.
 
-For each pair (L, R) in the per-sample top-25 list, recovery is defined as:
+For each pair (L, R) in the per-sample candidate panel, recovery is defined as:
 
     det(L, R) = 1  if  m_{L,R} is present  AND  max_i m_{L,R,i} > 0
               = 0  otherwise.
 
 Method-level statistic is the hit count n_hit = sum det, reported as
-n_hit / 25.
+n_hit / n_retained, with up to 25 pairs retained per section by default.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def d1_detection(
     scores : pd.DataFrame
         Per-cell LR score matrix (cells × LR pairs). Columns are LR strings.
     top25_lr : iterable of str
-        The per-sample top-25 LR list (lowercased ``"ligand-receptor"`` strings).
+        The per-sample candidate LR list (lowercased ``"ligand-receptor"`` strings).
 
     Returns
     -------

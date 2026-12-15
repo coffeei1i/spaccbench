@@ -14,11 +14,14 @@ Each evaluated method is represented as a `pandas.DataFrame`:
 | Columns | Ligand-receptor pairs formatted as `Ligand-Receptor` |
 | Values | Per-cell or per-spot communication scores; larger values mean stronger inferred communication |
 
-Methods that naturally emit sender-receiver or cell-type-level outputs must be
-converted to receiver-side per-cell/spot scores before handoff. The public
-benchmark loader reads the final cell-by-LR matrix; it does not perform each
-external method's native aggregation. Once a matrix has this shape, the same
-D1-D4 functions are used for every method.
+Each row represents a location such as a cell, bin or capture spot. Use the
+native location-level score when available. For COMMOT and stCase, sum
+incoming and outgoing weights and count each self-edge once. For SPIDER,
+assign each interface score to both endpoints and sum the incident scores at
+each location. StereoSiTE reports outgoing intensity and Spacia reports a
+receiver-side score. The benchmark does not assign a cluster average to every
+cell. Supply the converted location-by-pair matrix to the public loader.
+Supplementary Table S4 describes all ten conversions.
 
 ## Normalization rules used in the manuscript scripts
 
@@ -74,15 +77,14 @@ above. See [`extending.md`](extending.md) for a minimal adapter example.
 
 ## How harmonized outputs enter D1-D4
 
-After harmonization, SpaCCBench evaluates each method on the same per-sample
-top-25 LR list:
+After harmonization, SpaCCBench evaluates each method on the same section-specific
+panel of up to 25 LR pairs. D1 uses the retained panel size as its denominator.
 
-- **D1 candidate-pair recovery:** whether each top-25 LR pair has a non-trivial
-  score column.
-- **D2 expression fidelity:** correlation between the per-cell method score and
-  the receiver-centric expression-derived reference signal.
-- **D3 spatial coherence:** Moran's I and Geary's C computed on the method
-  score over the spatial graph.
+- **D1 candidate-panel coverage** counts pairs with a positive score at any location.
+- **D2 local expression concordance** averages evaluable Pearson correlations
+  with the Gaussian-smoothed local reference.
+- **D3 spatial autocorrelation** averages evaluable Moran's I values on a
+  symmetric binary six-nearest-neighbour graph. Geary's C is an extra diagnostic.
 - **D4 receptor-pathway concordance:** agreement between detected LR scores and
   receptor-associated KEGG pathway activity.
 

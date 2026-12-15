@@ -33,7 +33,7 @@ def load_lr_db(species: str) -> pd.DataFrame:
     -----
     The pool is the union of native LR resources from the 10 evaluated
     methods. Pairs present in multiple databases get a higher ``n_sources``
-    weight in the top-25 selection (see ``spaccbench.lr_selection``), which
+    weight in the candidate selection (see ``tools/build_scenario.py``), which
     may over-represent well-studied interactions.
     """
     species_lower = species.strip().lower()
