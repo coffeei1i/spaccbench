@@ -36,7 +36,7 @@ export SPACCBENCH_DATA_DIR=/path/to/prepared_scenarios
 ## 2. Run each external method
 
 Run the official workflow for each method against the same input sample.
-Export the final receiving-cell or spot-level communication scores using the
+Export the final location-level communication scores using the
 handoff name above. The common matrix contract is described in
 output_harmonization.md.
 

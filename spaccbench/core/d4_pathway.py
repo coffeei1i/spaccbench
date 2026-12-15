@@ -28,21 +28,34 @@ _EPS = 1e-12
 # ----- KEGG loading -----------------------------------------------------------
 
 
-def load_gmt(gmt_path: str | Path) -> pd.DataFrame:
-    """Load a GMT file into a long-format DataFrame with columns
-    ``source`` (pathway) and ``target`` (gene symbol).
+def load_gmt(gmt_path: str | Path, *, species: str | None = None) -> pd.DataFrame:
+    """Read long-format pathway memberships with the original symbol convention.
+
+    The distributed kegg_mouse.gmt has uppercase targets. The mouse workflow
+    capitalises them before matching the case-sensitive expression matrix.
+    Preserve the input case for other GMTs unless a species is specified.
     """
+    if species is None and Path(gmt_path).name.lower() == "kegg_mouse.gmt":
+        species = "mouse"
+    if species not in (None, "mouse", "human"):
+        raise ValueError("Specify mouse, human or None for species.")
     rows = []
-    with open(gmt_path) as f:
+    with open(gmt_path, encoding="utf-8-sig") as f:
         for line in f:
             parts = line.rstrip("\n").split("\t")
             if len(parts) < 3:
                 continue
             pw = parts[0].strip()
-            genes = [g.strip() for g in parts[2:] if g.strip()]
-            for g in genes:
-                rows.append({"source": pw, "target": g})
-    return pd.DataFrame(rows)
+            for field in parts[2:]:
+                gene = field.split(",", 1)[0].strip()
+                if not gene:
+                    continue
+                if species == "mouse":
+                    gene = gene.capitalize()
+                elif species == "human":
+                    gene = gene.upper()
+                rows.append({"source": pw, "target": gene})
+    return pd.DataFrame(rows, columns=["source", "target"]).drop_duplicates(ignore_index=True)
 
 
 def receptor_to_pathways(
@@ -66,25 +79,31 @@ def receptor_to_pathways(
 def compute_pathway_activity(
     adata,
     kegg: pd.DataFrame,
+    *,
+    input_state: str = "counts",
 ) -> pd.DataFrame:
-    """Compute cells × pathways activity using decoupleR's GSVA on log1p
-    expression.
+    """Run fresh GSVA on X using an explicit input scale.
 
-    Returns a DataFrame indexed by cell barcodes with one column per pathway.
-    Requires ``decoupler`` to be installed.
+    For counts, normalise to 10,000 per location and apply log1p. For
+    preprocessed log1p data, use X unchanged. Never infer the scale from
+    expression maxima or from the presence of other AnnData layers.
     """
+    if input_state not in ("counts", "log1p"):
+        raise ValueError("input_state must be 'counts' or 'log1p'.")
     try:
         import decoupler as dc
     except ImportError as e:
-        raise ImportError(
-            "decoupler is required for D4 GSVA. Install via `pip install decoupler`."
-        ) from e
+        raise ImportError("Install the pathway extra to run GSVA.") from e
 
-    if "log1p" not in adata.layers and adata.X.max() > 50:
-        # Crude check: if X looks like raw counts, log1p it on the fly.
+    if not kegg["target"].isin(adata.var_names).any():
+        raise ValueError("No pathway genes match X. Check gene identifiers and symbol case.")
+    adata = adata.copy()
+    values = adata.X.data if hasattr(adata.X, "tocsc") else np.asarray(adata.X)
+    if not np.isfinite(values).all() or np.any(values < 0):
+        raise ValueError("GSVA expects finite nonnegative expression in X.")
+    if input_state == "counts":
         import scanpy as sc
 
-        adata = adata.copy()
         sc.pp.normalize_total(adata, target_sum=1e4)
         sc.pp.log1p(adata)
 
@@ -97,13 +116,12 @@ def compute_pathway_activity(
         verbose=False,
     )
     pw_act = adata.obsm["gsva_estimate"]
-    return pd.DataFrame(
-        pw_act.values if hasattr(pw_act, "values") else pw_act,
-        index=adata.obs_names,
-        columns=adata.uns.get("gsva_estimate_columns", pw_act.columns)
-        if hasattr(pw_act, "columns")
-        else None,
-    )
+    columns = getattr(pw_act, "columns", None)
+    if columns is None:
+        columns = adata.uns.get("gsva_estimate_columns")
+    if columns is None or not len(columns) or not pd.Index(columns).is_unique:
+        raise ValueError("GSVA must return unique pathway names.")
+    return pd.DataFrame(np.asarray(pw_act), index=adata.obs_names, columns=columns)
 
 
 # ----- AUC ---------------------------------------------------------------------
@@ -239,7 +257,7 @@ def d4_pathway(
         Pre-computed pathway activity (cells × pathways), e.g. from
         ``compute_pathway_activity``.
     top25_lr : iterable of str
-        Per-sample top-25 LR list.
+        Per-sample candidate LR list.
     kegg : pd.DataFrame
         Long-format KEGG dataframe with columns ``source`` (pathway) and
         ``target`` (gene). Used to map receptor -> candidate pathways.

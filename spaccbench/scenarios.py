@@ -4,8 +4,8 @@ A scenario bundles everything needed to evaluate a method on a specific
 dataset:
 
 - AnnData (cells, genes, spatial coords, cell type metadata)
-- Top-25 LR list (lowercased ``ligand-receptor`` strings)
-- Expression-derived reference signal E (cells × top-25 LR)
+- Panel of up to 25 LR pairs (lowercased ``ligand-receptor`` strings)
+- Expression-derived reference signal E (cells × selected pairs)
 - Pre-computed pathway activity matrix (cells × pathways)
 - Species ("mouse" or "human")
 
@@ -24,36 +24,27 @@ import pandas as pd
 
 from spaccbench.resources import resolve_data_file
 
-SCENARIO_REGISTRY: dict[str, dict[str, Any]] = {
-    "tha": {
-        "name": "tha",
-        "title": "Mouse hypothalamus (MERFISH)",
+SCENARIO_REGISTRY: dict[str, dict[str, Any]] = {}
+for _name, _title, _platform, _n in [
+    ("tha", "Mouse hypothalamus (MERFISH)", "MERFISH", 9773),
+    ("ctx", "Mouse cortico-striatal coronal section (MERFISH)", "MERFISH", 9943),
+    ("e9.5", "Mouse embryo at E9.5", "Stereo-seq", 4356),
+    ("5xfad", "Mouse 5XFAD section", "Visium", 2615),
+]:
+    SCENARIO_REGISTRY[_name] = {
+        "name": _name,
+        "title": _title,
         "species": "mouse",
-        "platform": "MERFISH",
-        "n_cells_expected": 9773,
+        "platform": _platform,
+        "n_cells_expected": _n,
         "files": {
-            "adata": "tha.h5ad",
-            "top25": "tha_top25.csv",
-            "gt": "tha_gt_signal.parquet",
-            "pw_act": "tha_pw_act.parquet",
+            "adata": f"{_name}.h5ad",
+            "top25": f"{_name}_top25.csv",
+            "gt": f"{_name}_gt_signal.parquet",
+            "pw_act": f"{_name}_pw_act.parquet",
             "kegg": "kegg_mouse.gmt",
         },
-    },
-    "ctx": {
-        "name": "ctx",
-        "title": "Mouse cortico-striatal coronal section (MERFISH)",
-        "species": "mouse",
-        "platform": "MERFISH",
-        "n_cells_expected": 9943,
-        "files": {
-            "adata": "ctx.h5ad",
-            "top25": "ctx_top25.csv",
-            "gt": "ctx_gt_signal.parquet",
-            "pw_act": "ctx_pw_act.parquet",
-            "kegg": "kegg_mouse.gmt",
-        },
-    },
-}
+    }
 
 
 @dataclass
@@ -66,9 +57,9 @@ class Scenario:
     platform: str
     adata: Any  # AnnData
     top25_lr: list[str]  # lowercased ligand-receptor strings
-    top25_table: pd.DataFrame  # original top-25 CSV (with sender/receiver cell-type, scores, ...)
-    gt_signal: pd.DataFrame  # cells × top-25 LR reference signal E
-    pw_act: pd.DataFrame  # cells × pathways activity (GSVA)
+    top25_table: pd.DataFrame  # original candidate panel CSV (with sender/receiver cell-type, scores, ...)
+    gt_signal: pd.DataFrame  # cells × selected pairs reference signal E
+    pw_act: pd.DataFrame  # locations × pathways
     kegg: pd.DataFrame  # long-format pathway-gene table
 
     @property
@@ -111,13 +102,15 @@ def list_scenarios() -> list[dict[str, Any]]:
     ]
 
 
-def load_scenario(name: str) -> Scenario:
+def load_scenario(name: str, *, with_pathways: bool = True) -> Scenario:
     """Load a scenario by name.
 
     Parameters
     ----------
     name : str
-        Scenario key (e.g. ``"tha"``, ``"ctx"``).
+        Section key as listed by list_scenarios().
+    with_pathways : bool
+        Set to False for D1-D3 only. The pathway and KEGG tables will be empty.
 
     Returns
     -------
@@ -142,8 +135,6 @@ def load_scenario(name: str) -> Scenario:
     adata_path = _resource_path(meta["files"]["adata"])
     top25_path = _resource_path(meta["files"]["top25"])
     gt_path = _resource_path(meta["files"]["gt"])
-    pw_act_path = _resource_path(meta["files"]["pw_act"])
-    kegg_path = _resource_path(meta["files"]["kegg"])
 
     adata = ad.read_h5ad(adata_path)
     top25_table = pd.read_csv(top25_path)
@@ -162,11 +153,13 @@ def load_scenario(name: str) -> Scenario:
         )
 
     gt_signal = _read_table(gt_path)
-    pw_act = _read_table(pw_act_path)
+    if with_pathways:
+        from spaccbench.core.d4_pathway import load_gmt
 
-    from spaccbench.core.d4_pathway import load_gmt
-
-    kegg = load_gmt(kegg_path)
+        pw_act = _read_table(_resource_path(meta["files"]["pw_act"]))
+        kegg = load_gmt(_resource_path(meta["files"]["kegg"]), species=meta["species"])
+    else:
+        pw_act, kegg = pd.DataFrame(), pd.DataFrame()
 
     return Scenario(
         name=name,

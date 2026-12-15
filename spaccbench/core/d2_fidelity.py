@@ -1,7 +1,7 @@
 """D2: expression fidelity.
 
 Compares each method's per-cell score vector against the expression-derived
-reference signal E (cells × top-25 LR) using four complementary similarity
+reference signal E (cells × selected pairs) using four complementary similarity
 measures: Pearson r, Spearman rho, cosine, JS divergence.
 """
 
@@ -71,7 +71,7 @@ def d2_fidelity(
     reference: pd.DataFrame,
     top25_lr: Iterable[str],
 ) -> dict:
-    """Compute D2 expression fidelity across the top-25 LR list.
+    """Compute D2 expression fidelity across the candidate LR list.
 
     Parameters
     ----------
@@ -81,7 +81,7 @@ def d2_fidelity(
         Expression-derived reference signal E (cells × LR pairs).
         Must share cell index with ``scores``.
     top25_lr : iterable of str
-        Per-sample top-25 LR list.
+        Per-sample candidate LR list.
 
     Returns
     -------
@@ -92,7 +92,7 @@ def d2_fidelity(
         - ``spearman``  (float, higher is better)
         - ``cosine``    (float, higher is better)
         - ``js``        (float, lower is better)
-        - ``n_lr``      (int, number of LR pairs contributing)
+        - ``n_lr``      (int, number of finite Pearson correlations)
         - ``per_lr``    (pd.DataFrame: lr × {pearson, spearman, cosine, js})
     """
     top25 = [normalise_lr_name(x) for x in top25_lr]
@@ -132,6 +132,6 @@ def d2_fidelity(
         "spearman": float(per_lr["spearman"].mean(skipna=True)),
         "cosine": float(per_lr["cosine"].mean(skipna=True)),
         "js": float(per_lr["js"].mean(skipna=True)),
-        "n_lr": int(len(per_lr)),
+        "n_lr": int(np.isfinite(per_lr["pearson"]).sum()),
         "per_lr": per_lr,
     }

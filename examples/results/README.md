@@ -8,16 +8,16 @@ ten methods evaluated in that scenario.
 | File | Dataset | Contents |
 |---|---|---|
 | `THA_method_scores.csv` | Mouse hypothalamus MERFISH | D1-D4 raw metrics, within-scenario rank scores, and geometric composite |
-| `CTX_method_scores.csv` | Mouse cortex MERFISH | D1-D4 raw metrics, within-scenario rank scores, and geometric composite |
+| `CTX_method_scores.csv` | Mouse cortico-striatal MERFISH | D1-D4 raw metrics, within-scenario rank scores, and geometric composite |
 
 Column meanings:
 
 - `display`: method name.
-- `d1_raw`: candidate-pair recovery rate.
-- `d2_raw`: mean Pearson expression-fidelity score.
+- `d1_raw`: fraction of candidate pairs with a positive score at one or more locations.
+- `d2_raw`: mean Pearson correlation with the local expression reference.
 - `d3_raw`: mean Moran's I spatial-coherence score.
 - `d4_raw`: mean receptor-pathway AUC.
-- `d1_rank_score` to `d4_rank_score`: within-scenario rank-normalized scores.
+- `d1_rank_score` to `d4_rank_score`: rank scores within each section. Ties use the average rank. For ten methods, a rank of 3.5 gives a score of 0.75.
 - `composite_geo`: geometric mean of the four rank scores.
 
 The compact files support direct inspection, plotting, and comparison of the
