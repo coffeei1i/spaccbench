@@ -32,11 +32,11 @@ file with the same name is supplied.
 
 ## D4 inputs by section
 
-THA and CTX used GSVA. For the other entries, the archived workflow used
-equal-weight gene sums (WSUM) after normalising each location to one million
-counts and applying `log1p`. To reproduce D4, pass the matching activity matrix
-to [the preparation tool](../tools/README.md#pathway-activity-for-d4) with
-`--pw-activity`. Recomputing these matrices with GSVA can change the scores.
+To reproduce D4, pass each section's original location-by-pathway activity
+matrix to [the preparation tool](../tools/README.md#pathway-activity-for-d4)
+with `--pw-activity`. Match the location IDs to the section and the pathway
+names to the gene-set file. When rebuilding a matrix, use the original
+scoring procedure for that section.
 
 ## Repository contents
 
